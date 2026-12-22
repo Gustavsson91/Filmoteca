@@ -161,14 +161,18 @@
                     <select id="filter-genre" onchange="renderCatalog()" class="bg-cinema-950 border border-cinema-700 rounded-xl px-3 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-amber-500">
                         <option value="">Género (Todos)</option>
                     </select>
-                    <select id="filter-sort" onchange="renderCatalog()" class="bg-cinema-950 border border-cinema-700 rounded-xl px-3 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-amber-500">
-                        <option value="watched_desc">Más recientes vistas</option>
-                        <option value="watched_asc">Más antiguas vistas</option>
-                        <option value="year_desc">Estreno (Nuevas)</option>
-                        <option value="year_asc">Estreno (Clásicas)</option>
-                        <option value="runtime_desc">Mayor duración</option>
-                        <option value="title_asc">Título (A-Z)</option>
-                    </select>
+                    <div class="flex gap-2">
+                        <select id="filter-sort" onchange="renderCatalog()" class="flex-1 min-w-0 bg-cinema-950 border border-cinema-700 rounded-xl px-3 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-amber-500">
+                            <option value="watched">Ordenar por: fecha de visionado</option>
+                            <option value="views">Ordenar por: cantidad de visionados</option>
+                            <option value="year">Ordenar por: año de estreno</option>
+                            <option value="runtime">Ordenar por: duración</option>
+                            <option value="title">Ordenar por: título</option>
+                            <option value="director">Ordenar por: director</option>
+                        </select>
+                        <select id="filter-order" class="hidden"><option value="desc">Descendente</option><option value="asc">Ascendente</option></select>
+                        <button id="filter-order-btn" onclick="toggleOrder()" title="Cambiar orden ascendente / descendente" class="w-12 shrink-0 flex items-center justify-center bg-cinema-950 border border-cinema-700 rounded-xl text-zinc-200 hover:border-amber-500"><i id="order-icon" class="fa-solid fa-arrow-down-wide-short"></i></button>
+                    </div>
                 </div>
             </div>
 
@@ -189,6 +193,9 @@
                 </div>
             </div>
 
+            <div class="flex justify-end">
+                <button id="btn-multi" onclick="toggleMulti()" class="px-3.5 py-2 rounded-xl bg-cinema-900 border border-cinema-700 text-sm text-zinc-200 hover:border-amber-500 flex items-center gap-2"><i class="fa-regular fa-square-check"></i> Seleccionar varios</button>
+            </div>
             <!-- Grilla de películas -->
             <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"></div>
         </section>
@@ -297,7 +304,7 @@
                         <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"></i>
                         <input type="text" id="tmdb-search-input" onkeydown="if(event.key==='Enter') searchTMDBManual()" placeholder="Ej: Titanic, El Padrino, Modern Times..." class="w-full bg-cinema-950 border border-cinema-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500">
                     </div>
-                    <input type="date" id="tmdb-watch-date" class="bg-cinema-950 border border-cinema-700 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-amber-500">
+                    <input type="date" title="Fecha en que la viste (opcional: dejala vacía si no la recordás)" id="tmdb-watch-date" class="bg-cinema-950 border border-cinema-700 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-amber-500">
                     <button onclick="searchTMDBManual()" class="bg-amber-500 hover:bg-amber-600 text-cinema-950 font-semibold rounded-xl px-5 py-3 text-sm transition-all flex items-center justify-center gap-2">
                         <i class="fa-solid fa-search"></i> Buscar
                     </button>
@@ -426,6 +433,17 @@
         </section>
 
     </main>
+
+    <!-- Barra de acciones para selección múltiple -->
+    <div id="bulk-bar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-cinema-900 border border-cinema-700 rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center gap-2 max-w-[95vw]">
+        <span class="text-sm text-white font-semibold"><span id="bulk-count">0</span> seleccionadas</span>
+        <input type="text" id="bulk-topic" placeholder="Tema" class="w-32 bg-cinema-950 border border-cinema-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+        <button onclick="bulkAddTopic()" class="px-3 py-1.5 rounded-lg bg-cinema-800 text-white text-xs font-medium border border-cinema-700">+ Tema</button>
+        <input type="date" id="bulk-date" class="bg-cinema-950 border border-cinema-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+        <button onclick="bulkAddViewing()" class="px-3 py-1.5 rounded-lg bg-cinema-800 text-white text-xs font-medium border border-cinema-700">+ Visionado</button>
+        <button onclick="bulkDelete()" class="px-3 py-1.5 rounded-lg bg-red-500/10 text-red-400 text-xs font-semibold border border-red-500/20">Eliminar</button>
+        <button onclick="toggleMulti()" class="px-3 py-1.5 rounded-lg text-zinc-400 text-xs">Salir</button>
+    </div>
 
     <!-- Modal: Configuración API Key TMDB -->
     <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -768,6 +786,78 @@
             startCloudSync();
         }
 
+        // ---------- Orden, selección múltiple ----------
+        let multiMode = false;
+        const selected = new Set();
+
+        function toggleOrder(){
+            const sel = document.getElementById('filter-order');
+            sel.value = sel.value === 'asc' ? 'desc' : 'asc';
+            document.getElementById('order-icon').className = sel.value === 'asc' ? 'fa-solid fa-arrow-up-wide-short' : 'fa-solid fa-arrow-down-wide-short';
+            renderCatalog();
+        }
+
+        function toggleMulti(){
+            multiMode = !multiMode;
+            selected.clear();
+            const btn = document.getElementById('btn-multi');
+            btn.innerHTML = multiMode ? '<i class="fa-solid fa-xmark"></i> Salir de selección' : '<i class="fa-regular fa-square-check"></i> Seleccionar varios';
+            btn.classList.toggle('border-amber-500', multiMode);
+            renderCatalog();
+            updateBulk();
+        }
+
+        function toggleSelect(id){
+            selected.has(id) ? selected.delete(id) : selected.add(id);
+            renderCatalog();
+            updateBulk();
+        }
+
+        function updateBulk(){
+            document.getElementById('bulk-count').textContent = selected.size;
+            document.getElementById('bulk-bar').classList.toggle('hidden', !(multiMode && selected.size));
+        }
+
+        function bulkAddTopic(){
+            const temas = document.getElementById('bulk-topic').value.split(',').map(t => t.trim()).filter(Boolean);
+            if(!temas.length) return showToast('Escribí un tema.', 'warning');
+            movies.forEach(m => {
+                if(selected.has(m.id)){
+                    m.topics = [...new Set([...(m.topics || []), ...temas])];
+                    window.saveMovieToCloud?.(m);
+                }
+            });
+            document.getElementById('bulk-topic').value = '';
+            updateBadges();
+            renderCatalog();
+            showToast('Tema agregado a ' + selected.size + ' películas.', 'success');
+        }
+
+        function bulkAddViewing(){
+            const d = document.getElementById('bulk-date').value;
+            if(!d) return showToast('Elegí una fecha.', 'warning');
+            movies.forEach(m => {
+                if(selected.has(m.id)){
+                    setDates(m, [...datesOf(m), d]);
+                    window.saveMovieToCloud?.(m);
+                }
+            });
+            updateBadges();
+            renderCatalog();
+            showToast('Visionado agregado a ' + selected.size + ' películas.', 'success');
+        }
+
+        function bulkDelete(){
+            if(!confirm('¿Eliminar ' + selected.size + ' películas del catálogo?')) return;
+            [...selected].forEach(id => window.deleteMovieFromCloud?.(id));
+            movies = movies.filter(m => !selected.has(m.id));
+            selected.clear();
+            updateBadges();
+            renderCatalog();
+            updateBulk();
+            showToast('Películas eliminadas.', 'info');
+        }
+
         window.syncMoviesFromCloud = (cloudMovies) => {
             movies = cloudMovies;
             updateBadges();
@@ -1011,22 +1101,30 @@
                 return true;
             });
 
-            filtered.sort((a, b) => {
+            const fOrder = document.getElementById('filter-order').value;
+            const dir = fOrder === 'asc' ? 1 : -1;
+            const keyOf = (m) => {
                 switch (fSort) {
-                    case 'watched_desc': return (b.watchedDate || '').localeCompare(a.watchedDate || '');
-                    case 'watched_asc': return (a.watchedDate || '').localeCompare(b.watchedDate || '');
-                    case 'year_desc': return (b.year || 0) - (a.year || 0);
-                    case 'year_asc': return (a.year || 0) - (b.year || 0);
-                    case 'runtime_desc': return (b.runtime || 0) - (a.runtime || 0);
-                    case 'title_asc': return (a.title || '').localeCompare(b.title || '');
+                    case 'watched': return latestDate(datesOf(m));
+                    case 'views': return datesOf(m).length;
+                    case 'year': return Number(m.year) || 0;
+                    case 'runtime': return Number(m.runtime) || 0;
+                    case 'title': return (m.title || m.originalTitle || '').toLowerCase();
+                    case 'director': return ((m.directors || [])[0] || '').toLowerCase();
                     default: return 0;
                 }
+            };
+            filtered.sort((a, b) => {
+                const ka = keyOf(a), kb = keyOf(b);
+                const r = typeof ka === 'string' ? ka.localeCompare(kb, 'es') : ka - kb;
+                return r * dir;
             });
 
             grid.innerHTML = filtered.map(m => `
-                <article onclick="openMovieModal('${m.id}')" class="group cursor-pointer bg-cinema-900 border border-cinema-700/60 rounded-2xl overflow-hidden hover:border-amber-500/60 transition-all hover:-translate-y-1 shadow-md flex flex-col">
+                <article onclick="${multiMode ? `toggleSelect('${m.id}')` : `openMovieModal('${m.id}')`}" class="group cursor-pointer bg-cinema-900 border border-cinema-700/60 rounded-2xl overflow-hidden hover:border-amber-500/60 transition-all hover:-translate-y-1 shadow-md flex flex-col">
                     <div class="relative aspect-[2/3] bg-cinema-950 overflow-hidden">
                         <img src="${m.poster || PLACEHOLDER_POSTER}" onerror="this.src='${PLACEHOLDER_POSTER}'" alt="${m.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        ${multiMode ? `<span class="absolute top-2 right-2 w-6 h-6 rounded-md border-2 flex items-center justify-center text-xs font-bold ${selected.has(m.id) ? 'bg-amber-500 border-amber-500 text-cinema-950' : 'bg-black/60 border-zinc-300 text-transparent'}">✓</span>` : ''}
                         ${m.year ? `<span class="absolute top-2 left-2 bg-black/75 backdrop-blur-sm text-white text-[10px] font-semibold px-2 py-0.5 rounded-md">${m.year}</span>` : ''}
                         ${m.runtime ? `<span class="absolute bottom-2 right-2 bg-black/75 backdrop-blur-sm text-amber-400 text-[10px] font-semibold px-2 py-0.5 rounded-md">${m.runtime} min</span>` : ''}
                     </div>
@@ -1348,15 +1446,15 @@
         async function addMovieFromTMDB(tmdbId) {
             try {
                 const details = await fetchTMDBMovieDetails(tmdbId);
-                const fecha = document.getElementById('tmdb-watch-date').value || todayISO();
+                const fecha = document.getElementById('tmdb-watch-date').value; // opcional: puede quedar vacía
                 const existente = movies.find(m => m.tmdbId && m.tmdbId === details.tmdbId);
                 if (existente) {
-                    setDates(existente, [...datesOf(existente), fecha]);
+                    if (fecha) setDates(existente, [...datesOf(existente), fecha]);
                     await window.saveMovieToCloud?.(existente);
                     updateBadges();
-                    showToast(`"${details.title}" ya estaba: se sumó un visionado.`, 'success');
+                    showToast(fecha ? `"${details.title}" ya estaba: se sumó un visionado.` : `"${details.title}" ya estaba en tu catálogo.`, 'success');
                 } else {
-                    setDates(details, [fecha]);
+                    setDates(details, fecha ? [fecha] : []);
                     movies.unshift(details);
                     await window.saveMovieToCloud?.(details);
                     updateBadges();
