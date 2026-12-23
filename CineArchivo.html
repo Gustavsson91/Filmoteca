@@ -193,13 +193,13 @@
                         <select id="filter-sort" onchange="renderCatalog()" class="flex-1 min-w-0 bg-cinema-950 border border-cinema-700 rounded-xl px-3 py-2.5 text-sm text-zinc-200 focus:outline-none focus:border-amber-500">
                             <option value="watched">Ordenar por: fecha de visionado</option>
                             <option value="views">Ordenar por: cantidad de visionados</option>
-                            <option value="year">Ordenar por: año de estreno</option>
+                            <option value="year" selected>Ordenar por: año de estreno</option>
                             <option value="runtime">Ordenar por: duración</option>
                             <option value="title">Ordenar por: título</option>
                             <option value="director">Ordenar por: director</option>
                         </select>
-                        <select id="filter-order" class="hidden"><option value="desc">Descendente</option><option value="asc">Ascendente</option></select>
-                        <button id="filter-order-btn" onclick="toggleOrder()" title="Cambiar orden ascendente / descendente" class="w-12 shrink-0 flex items-center justify-center bg-cinema-950 border border-cinema-700 rounded-xl text-zinc-200 hover:border-amber-500"><i id="order-icon" class="fa-solid fa-arrow-down-wide-short"></i></button>
+                        <select id="filter-order" class="hidden"><option value="desc">Descendente</option><option value="asc" selected>Ascendente</option></select>
+                        <button id="filter-order-btn" onclick="toggleOrder()" title="Cambiar orden ascendente / descendente" class="w-12 shrink-0 flex items-center justify-center bg-cinema-950 border border-cinema-700 rounded-xl text-zinc-200 hover:border-amber-500"><i id="order-icon" class="fa-solid fa-arrow-up-wide-short"></i></button>
                     </div>
                 </div>
             </div>
@@ -1155,7 +1155,9 @@
             filtered.sort((a, b) => {
                 const ka = keyOf(a), kb = keyOf(b);
                 const r = typeof ka === 'string' ? ka.localeCompare(kb, 'es') : ka - kb;
-                return r * dir;
+                if (r !== 0) return r * dir;
+                // Si empatan (mismo año, por ejemplo), orden alfabético por título
+                return (a.title || a.originalTitle || '').localeCompare(b.title || b.originalTitle || '', 'es');
             });
 
             grid.innerHTML = filtered.map(m => `
